@@ -132,12 +132,15 @@
     changed();
   }
 
+  // The fixed pad covers the bottom of the screen; leave room to scroll past it.
+  let padH = $state(190);
+
   const KEYS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
 </script>
 
 {#if roller}
   <div class="turn" aria-live="polite">
-    <Avatar player={roller} size={46} />
+    <Avatar player={roller} size={36} />
     <div class="tw">
       <small>Roll {nextRoll}{safe ? ' · safe' : ''}</small>
       <b>{roller.name}'s roll</b>
@@ -167,13 +170,15 @@
   {#each players as p (p.id)}
     {@const e = round.entries[p.id]}
     <button class="pl card" class:rolling={roller?.id === p.id} class:in={e.banked !== null} class:out={e.busted} disabled={e.banked === null && (st.sevened || st.bank <= 0)} onclick={() => toggleBank(p.id)}>
-      <Avatar player={p} size={34} />
+      <Avatar player={p} size={30} />
       <span class="who">
-        <span class="nm">{p.name}{#if roller?.id === p.id}<span class="dice-tag">Rolling</span>{/if}</span>
-        <span class="st num">
-          {#if e.banked !== null}<Icon name="check" size={13} stroke={3} />+{e.banked.toLocaleString()}
-          {:else if e.busted}Busted
-          {:else}{(before[p.id] ?? 0).toLocaleString()} total{/if}
+        <span class="l1">
+          <span class="nm">{p.name}</span>
+          <span class="st num">
+            {#if e.banked !== null}<Icon name="check" size={12} stroke={3} />+{e.banked.toLocaleString()}
+            {:else if e.busted}Bust
+            {:else}{(before[p.id] ?? 0).toLocaleString()}{/if}
+          </span>
         </span>
         {#if top > 0}
           {#if live[p.id] === top}
@@ -181,13 +186,15 @@
           {:else}
             <span class="gap num">−{(top - live[p.id]).toLocaleString()} behind</span>
           {/if}
+        {:else}
+          <span class="gap none">{roller?.id === p.id ? 'Rolling' : 'No points yet'}</span>
         {/if}
       </span>
     </button>
   {/each}
 </div>
 
-<div class="spacer" aria-hidden="true"></div>
+<div class="spacer" aria-hidden="true" style:height="{padH + 12}px"></div>
 
 <Sheet open={undoing !== null} onclose={() => (undoing = null)} label="Undo bank">
   {#if undoing}
@@ -208,7 +215,7 @@
   {/key}
 {/if}
 
-<div class="pad">
+<div class="pad" bind:clientHeight={padH}>
   {#if over}
     <div class="sum">
       {#if banked.length}
@@ -249,13 +256,13 @@
 
 <style>
   .turn {
-    margin-top: 4px; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border-radius: 22px;
+    margin-top: 4px; display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border-radius: 18px;
     background: linear-gradient(135deg, #ffd766, #f0b532 55%, #e29a1e); color: #2b1d03;
     box-shadow: 0 0 0 2px rgba(255,215,102,.5), 0 14px 28px -10px rgba(226,154,30,.75);
     animation: glow 2.4s ease-in-out infinite;
   }
   .turn :global(.av) { box-shadow: 0 0 0 3px #fff; }
-  .tdice { width: 38px; height: 38px; flex: none; }
+  .tdice { width: 30px; height: 30px; flex: none; }
   @keyframes glow {
     0%, 100% { box-shadow: 0 0 0 2px rgba(255,215,102,.5), 0 14px 28px -10px rgba(226,154,30,.75); }
     50% { box-shadow: 0 0 0 6px rgba(255,215,102,.28), 0 14px 32px -8px rgba(226,154,30,.9); }
@@ -264,34 +271,34 @@
   .q { margin: 4px 4px 0; font: 500 14.5px var(--f-ui); color: var(--p-muted); }
   .q b { display: block; font: 800 18px var(--f-ui); color: var(--p-fg); margin-bottom: 4px; }
   .tw { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .tw small { font: 800 11.5px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
-  .tw b { font: 800 22px var(--f-ui); letter-spacing: -.02em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tw small { font: 800 10.5px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+  .tw b { font: 800 18px var(--f-ui); letter-spacing: -.02em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl.rolling { box-shadow: inset 0 0 0 2px var(--p-gold), var(--p-shadow); }
-  .dice-tag { margin-left: 6px; font: 800 10px var(--f-ui); letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: var(--p-gold-soft); color: var(--p-gold-text); vertical-align: 2px; }
   .key:disabled { opacity: .3; }
-  .bankcard { margin-top: 0; padding: 18px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-  .lbl { font: 700 12px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--p-muted); }
-  .amt { font: 400 60px var(--f-bank); line-height: 1.05; color: var(--p-accent-text); letter-spacing: .01em; }
+  .bankcard { margin-top: 0; padding: 10px 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .lbl { font: 700 11px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--p-muted); }
+  .amt { font: 400 46px var(--f-bank); line-height: 1.05; color: var(--p-accent-text); letter-spacing: .01em; }
   .bust .amt { color: var(--p-bad); }
-  .hint { font: 600 13px var(--f-ui); color: var(--p-muted); }
-  .hist { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 10px; }
-  .rc { font: 700 12px var(--f-ui); padding: 3px 8px; border-radius: 999px; background: var(--p-track); color: var(--p-fg); font-variant-numeric: tabular-nums; }
+  .hint { font: 600 12.5px var(--f-ui); color: var(--p-muted); }
+  .hist { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
+  .rc { font: 700 11.5px var(--f-ui); padding: 2px 7px; border-radius: 999px; background: var(--p-track); color: var(--p-fg); font-variant-numeric: tabular-nums; }
   .rc.dbl { background: var(--p-gold-soft); color: var(--p-gold-text); }
   .rc.seven { background: var(--p-bad-soft); color: var(--p-bad); }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .pl { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; border-radius: 18px; transition: background .15s, box-shadow .15s; min-height: 60px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pl { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; text-align: left; border-radius: 16px; transition: background .15s, box-shadow .15s; min-height: 50px; }
   .pl:disabled { cursor: default; }
   .pl.in { background: var(--p-good-soft); box-shadow: inset 0 0 0 1.5px var(--p-good); }
   .pl.out { opacity: .55; }
-  .who { min-width: 0; display: flex; flex-direction: column; }
-  .nm { font: 700 15px var(--f-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .st { font: 600 12.5px var(--f-ui); color: var(--p-muted); display: flex; align-items: center; gap: 3px; }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .l1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .nm { flex: 1; min-width: 0; font: 700 14.5px var(--f-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { flex: none; font: 800 14px var(--f-ui); color: var(--p-fg); display: flex; align-items: center; gap: 2px; }
   .in .st { color: var(--p-good); font-weight: 800; }
-  .gap { font: 700 12px var(--f-ui); color: var(--p-bad); display: flex; align-items: center; gap: 4px; margin-top: 1px; }
+  .gap { font: 700 11.5px var(--f-ui); color: var(--p-bad); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+  .gap.none { color: var(--p-muted); font-weight: 600; }
   .gap.lead { color: var(--p-gold-text); }
   .gap svg { width: 13px; height: 10px; }
   .out .st { color: var(--p-bad); }
-  .spacer { height: 190px; }
 
   .flash {
     position: fixed; left: 50%; top: 42%; z-index: 30; pointer-events: none;
@@ -333,7 +340,7 @@
   .tap { margin: -6px 0 0; text-align: center; font: 600 12.5px var(--f-ui); color: var(--p-muted); }
   .keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .keys2 { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }
-  .key { height: 48px; border-radius: 13px; background: var(--p-track); font: 700 19px var(--f-ui); color: var(--p-fg); }
+  .key { height: 44px; border-radius: 13px; background: var(--p-track); font: 700 19px var(--f-ui); color: var(--p-fg); }
   .key:active { transform: scale(.96); }
   .key.seven { background: var(--p-bad-soft); color: var(--p-bad); font-size: 16px; }
   .key.seven.safe { background: var(--p-gold-soft); color: var(--p-gold-text); }
