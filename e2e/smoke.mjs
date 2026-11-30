@@ -374,7 +374,7 @@ await shot('23-heat-counter');
 await page.locator('.bsheet').getByRole('button', { name: 'Use 9' }).click();
 await page.getByRole('button', { name: /Next round/ }).click();
 await page.getByLabel("Maya's points").fill('13');
-await tap(page.getByRole('button', { name: 'Theo took nothing' }));
+// Theo left blank: counts as 0
 await page.getByRole('button', { name: 'Finish game' }).click();
 await page.waitForSelector('text=Theo wins');
 await expect(true, 'beat the heat: lowest wins once someone reaches the end score');
