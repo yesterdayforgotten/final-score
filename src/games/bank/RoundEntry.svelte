@@ -194,7 +194,8 @@
   {/each}
 </div>
 
-<div class="spacer" aria-hidden="true" style:height="{padH + 12}px"></div>
+<!-- The screen already leaves 104px + safe area (and a 10px gap) below the content; top that up to the keypad height. -->
+<div class="spacer" aria-hidden="true" style:height="max(0px, calc({padH}px - 106px - var(--safe-bottom)))"></div>
 
 <Sheet open={undoing !== null} onclose={() => (undoing = null)} label="Undo bank">
   {#if undoing}
