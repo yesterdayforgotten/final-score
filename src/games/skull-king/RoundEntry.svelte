@@ -12,6 +12,8 @@
   let { game, round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<SkOptions, SkEntry> = $props();
 
   const n = $derived(cardsDealt(round.index, game.options));
+  // Few cards: the picker fits beside the name, one line per player.
+  const inline = $derived(n <= 4);
   const rascal = $derived(game.options.scoring === 'rascal');
   const phase = $derived(round.phase === 'tricks' ? 'tricks' : 'bids');
   const dealer = $derived(dealerSeat(round.index, players.length));
@@ -59,27 +61,33 @@
     <span>Bids · {n} {n === 1 ? 'card' : 'cards'}</span>
     <span class:ok={bidsDone}>Bids total {bidSum} of {n}</span>
   </div>
+  <div class="card lift plist">
   {#each players as p, i (p.id)}
     {@const e = round.entries[p.id]}
-    <div class="card pc" class:lift={i === 0}>
+    <div class="pc">
       <div class="pc-h">
-        <Avatar player={p} />
+        <Avatar player={p} size={32} />
         <div class="who">
           <span class="nm"><span class="t">{p.name}</span>
             {#if i === dealer}<span class="dealer"><Icon name="deal" size={12} stroke={2.4} />Dealer</span>{/if}
           </span>
+          {#if rascal}
+            <button class="cb" class:on={e.cannonball} role="switch" aria-checked={e.cannonball} aria-label="Cannonball for {p.name}"
+              title={e.cannonball ? `Cannonball: ${15 * n} if exact, else 0` : `Grapeshot: ${10 * n}, half if off by one`}
+              onclick={() => set(() => (e.cannonball = !e.cannonball))}><Icon name="bomb" size={14} />{e.cannonball ? 'Cannonball' : 'Grapeshot'}</button>
+          {/if}
         </div>
-        <span class="val num" class:none={e.bid === null}>{e.bid ?? '–'}</span>
+        {#if inline}
+          <Seg small inline max={n} value={e.bid} label="{p.name}'s bid" onselect={(v) => set(() => (e.bid = v))} />
+        {:else}
+          <span class="val num" class:none={e.bid === null}>{e.bid ?? '–'}</span>
+        {/if}
       </div>
-      <Seg max={n} value={e.bid} label="{p.name}'s bid" onselect={(v) => set(() => (e.bid = v))} />
-      {#if rascal}
-        <div class="cannon">
-          <span><Icon name="bomb" size={16} />Cannonball<small>{e.cannonball ? `${15 * n} if exact, else 0` : `Grapeshot: ${10 * n}, half if off by one`}</small></span>
-          <Toggle on={e.cannonball} label="Cannonball for {p.name}" onchange={(v) => set(() => (e.cannonball = v))} />
-        </div>
-      {/if}
+      {#if !inline}<Seg small max={n} value={e.bid} label="{p.name}'s bid" onselect={(v) => set(() => (e.bid = v))} />{/if}
     </div>
   {/each}
+  </div>
+  {#if rascal}<p class="hint">Grapeshot: {10 * n} if exact, half if off by one. Cannonball: {15 * n} if exact, else 0.</p>{/if}
   <div class="dock">
     <button class="cta" disabled={!bidsDone} onclick={() => setPhase('tricks')}>Enter tricks<Icon name="next" size={18} stroke={2.4} /></button>
   </div>
@@ -94,28 +102,35 @@
       <span>{trickSum} of {n}</span>
     {/if}
   </div>
+  <div class="card lift plist">
   {#each players as p, i (p.id)}
     {@const e = round.entries[p.id]}
     {@const pts = score(e, round.index, game.options)}
     {@const counts = bonusCounts(e, game.options)}
     {@const bp = bonusPoints(e.bonus)}
-    <div class="card pc" class:lift={i === 0}>
+    <div class="pc">
       <div class="pc-h">
-        <Avatar player={p} />
+        <Avatar player={p} size={32} />
         <div class="who">
           <span class="nm"><span class="t">{p.name}</span>
             {#if i === dealer}<span class="dealer"><Icon name="deal" size={12} stroke={2.4} />Dealer</span>{/if}
           </span>
-          <span class="sub">Bid {e.bid}{e.cannonball ? ' · Cannonball' : ''}{pts !== null && e.tricks !== e.bid ? (pts > 0 ? ' · off by one' : ' · missed') : ''}</span>
+          {#if inline}
+            <span class="sub num">Bid {e.bid}{e.cannonball ? ' · Cannonball' : ''}{#if pts !== null} · <b class={deltaClass(pts)}>{signed(pts)}</b> → {before[p.id] + pts}{/if}</span>
+          {:else}
+            <span class="sub">Bid {e.bid}{e.cannonball ? ' · Cannonball' : ''}{pts !== null && e.tricks !== e.bid ? (pts > 0 ? ' · off by one' : ' · missed') : ''}</span>
+          {/if}
         </div>
-        {#if pts !== null}
+        {#if inline}
+          <Seg small inline max={n} value={e.tricks} mark={e.bid} label="{p.name}'s tricks" onselect={(v) => set(() => setTricks(e, v))} />
+        {:else if pts !== null}
           <div class="res">
             <span class="delta {deltaClass(pts)}">{signed(pts)}</span>
             <span class="to">→ {before[p.id] + pts}</span>
           </div>
         {/if}
       </div>
-      <Seg max={n} value={e.tricks} mark={e.bid} label="{p.name}'s tricks" onselect={(v) => set(() => setTricks(e, v))} />
+      {#if !inline}<Seg small max={n} value={e.tricks} mark={e.bid} label="{p.name}'s tricks" onselect={(v) => set(() => setTricks(e, v))} />{/if}
       {#if counts}
         {@const tags = bonusSummary(e)}
         <button class="disc" aria-expanded={!!open[p.id]} onclick={() => (open[p.id] = !open[p.id])}>
@@ -144,6 +159,7 @@
       {/if}
     </div>
   {/each}
+  </div>
   <div class="dock">
     <button class="cta alt" aria-label="Back to bids" onclick={() => setPhase('bids')}><Icon name="back" size={18} stroke={2.4} /></button>
     <button class="cta" disabled={!tricksDone} onclick={onnext}>
@@ -153,10 +169,13 @@
 {/if}
 
 <style>
-  .cannon { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px 0; border-top: 1px solid var(--p-hair); }
-  .cannon > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 600 14px var(--f-ui); }
-  .cannon small { flex-basis: 100%; font: 500 12px var(--f-ui); color: var(--p-muted); }
-  .disc { display: flex; align-items: center; gap: 8px; padding: 9px 2px 0; border-top: 1px solid var(--p-hair); font: 600 13.5px var(--f-ui); color: var(--p-muted); width: 100%; text-align: left; }
+  .cb { align-self: flex-start; margin-top: 3px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; flex: none; font: 700 12px var(--f-ui); background: var(--p-track); color: var(--p-muted); }
+  .cb.on { background: var(--p-accent-soft); color: var(--p-accent-text); box-shadow: inset 0 0 0 1.5px var(--p-accent-text); }
+  .sub b { font-weight: 800; }
+  .sub b.pos { color: var(--p-good); }
+  .sub b.neg { color: var(--p-bad); }
+  .hint { margin: 2px 6px 0; font: 500 12.5px var(--f-ui); color: var(--p-muted); line-height: 1.5; }
+  .disc { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; font: 600 13px var(--f-ui); color: var(--p-muted); width: 100%; text-align: left; }
   .sum { flex: 1; display: flex; gap: 6px; flex-wrap: wrap; }
   .tagc { font: 600 12px var(--f-ui); padding: 3px 8px; border-radius: 999px; background: var(--p-track); color: var(--p-fg); }
   .pts { color: var(--p-good); font-weight: 700; }

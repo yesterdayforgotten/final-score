@@ -289,6 +289,23 @@ input { font: inherit; color: inherit; }
 .pc-h .val.none { color: var(--p-hair-strong); }
 .pc-h .res { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .res .to { font: 600 12px var(--f-ui); color: var(--p-muted); font-variant-numeric: tabular-nums; }
+/* compact player list: one card, slim rows (many players fit on screen) */
+.plist { padding: 2px 0; }
+.plist > .pc { border-radius: 0; box-shadow: none; background: none; padding: 8px 10px 8px 12px; gap: 8px; }
+.plist > .pc + .pc { border-top: 1px solid var(--p-hair); }
+.plist .pc-h { gap: 10px; min-height: 44px; }
+.plist .pc-h .nm { font-size: 15.5px; gap: 6px; }
+.plist .pc-h .sub { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plist .pc-h .val { font-size: 22px; }
+/* just the dealer icon here, so names keep their room */
+.plist .dealer { font-size: 0; gap: 0; padding: 4px 5px; }
+.ifield {
+  width: 76px; flex: none; height: 44px; border-radius: 12px; border: 0; background: var(--p-track);
+  padding: 0 12px; font: 800 20px var(--f-ui); text-align: right; color: var(--p-fg); outline: none;
+}
+.ifield::placeholder { font: 500 14px var(--f-ui); color: var(--p-muted); }
+.ifield:focus { background: var(--p-surface); box-shadow: 0 0 0 2px var(--p-accent); }
+.ibtn { width: 40px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--p-track); color: var(--p-fg); }
 .dealer {
   display: inline-flex; align-items: center; gap: 3px; flex: none;
   font: 700 10.5px var(--f-ui); letter-spacing: .04em; text-transform: uppercase;

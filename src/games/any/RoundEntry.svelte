@@ -2,7 +2,7 @@
   import Avatar from '../../components/Avatar.svelte';
   import Icon from '../../components/Icon.svelte';
   import { dealerSeat } from '../../lib/engine';
-  import { deltaClass, signed } from '../../lib/format';
+  import { deltaClass } from '../../lib/format';
   import type { RoundEntryProps } from '../types';
   import { isOver, type AnyEntry, type AnyOptions } from './rules';
 
@@ -46,39 +46,36 @@
   <span class:ok={done}>{entered} of {players.length} entered</span>
 </div>
 
-{#each players as p, i (p.id)}
-  {@const e = round.entries[p.id]}
-  <div class="card pc" class:lift={i === 0}>
-    <div class="pc-h">
-      <Avatar player={p} />
-      <div class="who">
-        <span class="nm"><span class="t">{p.name}</span>
-          {#if i === dealer}<span class="dealer"><Icon name="deal" size={12} stroke={2.4} />Dealer</span>{/if}
-        </span>
-        <span class="sub num">{(before[p.id] ?? 0).toLocaleString()} so far</span>
-      </div>
-      {#if e.value !== null}
-        <div class="res">
-          <span class="delta {deltaClass(game.options.lowWins ? -e.value : e.value)}">{signed(e.value)}</span>
-          <span class="to">→ {after[p.id].toLocaleString()}</span>
+<div class="card lift plist">
+  {#each players as p, i (p.id)}
+    {@const e = round.entries[p.id]}
+    <div class="pc">
+      <div class="pc-h">
+        <Avatar player={p} size={32} />
+        <div class="who">
+          <span class="nm"><span class="t">{p.name}</span>
+            {#if i === dealer}<span class="dealer"><Icon name="deal" size={12} stroke={2.4} />Dealer</span>{/if}
+          </span>
+          <span class="sub num">
+            {#if e.value !== null}{(before[p.id] ?? 0).toLocaleString()} → <b class={deltaClass(game.options.lowWins ? -e.value : e.value)}>{after[p.id].toLocaleString()}</b>
+            {:else}{(before[p.id] ?? 0).toLocaleString()} so far{/if}
+          </span>
         </div>
-      {/if}
+        <button class="ibtn pm" class:neg={(e.value ?? 0) < 0 || negNext[p.id]} aria-label="Make {p.name}'s score negative or positive" onclick={() => flip(p.id)}>±</button>
+        <input
+          class="ifield num"
+          type="text"
+          inputmode="numeric"
+          enterkeyhint="next"
+          placeholder="Score"
+          aria-label="{p.name}'s score"
+          value={shown(p.id)}
+          oninput={(ev) => typed(p.id, ev.currentTarget.value)}
+          onfocus={(ev) => ev.currentTarget.select()} />
+      </div>
     </div>
-    <div class="row">
-      <button class="pm" class:neg={(e.value ?? 0) < 0 || negNext[p.id]} aria-label="Make {p.name}'s score negative or positive" onclick={() => flip(p.id)}>±</button>
-      <input
-        class="field num"
-        type="text"
-        inputmode="numeric"
-        enterkeyhint="next"
-        placeholder="Score"
-        aria-label="{p.name}'s score"
-        value={shown(p.id)}
-        oninput={(ev) => typed(p.id, ev.currentTarget.value)}
-        onfocus={(ev) => ev.currentTarget.select()} />
-    </div>
-  </div>
-{/each}
+  {/each}
+</div>
 
 {#if game.options.end === 'open'}
   <p class="hint">No set end: after the last round's scores are in, choose ⋯ → End game now.</p>
@@ -91,14 +88,11 @@
 </div>
 
 <style>
-  .row { display: flex; gap: 8px; }
-  .pm { width: 52px; height: 52px; border-radius: 14px; background: var(--p-track); font: 700 22px var(--f-ui); color: var(--p-muted); flex: none; }
+  .pm { font: 700 20px var(--f-ui); color: var(--p-muted); }
   .pm.neg { background: var(--p-bad-soft); color: var(--p-bad); }
-  .field {
-    flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 0; background: var(--p-track);
-    padding: 0 16px; font: 800 24px var(--f-ui); text-align: right; color: var(--p-fg); outline: none;
-  }
-  .field::placeholder { font: 500 15px var(--f-ui); color: var(--p-muted); }
-  .field:focus { background: var(--p-surface); box-shadow: 0 0 0 2px var(--p-accent); }
+  .ifield { width: 88px; }
+  .sub b { font-weight: 800; }
+  .sub b.pos { color: var(--p-good); }
+  .sub b.neg { color: var(--p-bad); }
   .hint { margin: 2px 6px 0; font: 500 12.5px var(--f-ui); color: var(--p-muted); line-height: 1.5; }
 </style>
