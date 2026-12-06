@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from '../../components/Avatar.svelte';
   import Icon from '../../components/Icon.svelte';
+  import { nextField } from '../../lib/nextField';
   import Sheet from '../../components/Sheet.svelte';
   import Stepper from '../../components/Stepper.svelte';
   import type { Player, RoundEntryProps } from '../types';
@@ -65,7 +66,7 @@
       {#if e.cards}
         <button class="counted num" onclick={() => openCounter(p)} aria-label="Edit {p.name}'s cards, {countPoints(e.cards)} points">{countPoints(e.cards)}</button>
       {:else}
-        <input class="field num" type="text" inputmode="numeric" placeholder="0" aria-label="{p.name}'s points"
+        <input class="field num" type="text" inputmode="numeric" enterkeyhint="next" data-score onkeydown={nextField} placeholder="0" aria-label="{p.name}'s points"
           value={e.value ?? ''} oninput={(ev) => typed(e, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} />
       {/if}
       <button class="cnt" aria-label="Count {p.name}'s cards" onclick={() => openCounter(p)}><Icon name="cards" size={20} /></button>

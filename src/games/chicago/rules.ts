@@ -26,12 +26,5 @@ export const waysTo = (n: number) => Math.max(0, 6 - Math.abs(7 - n));
 
 export const score = (e: ChicagoEntry, index: number): number => (e.hit ? targetOf(index) : 0);
 
-/** Seat of whoever rolls next with the on-screen dice: starting one seat further on each round. -1 when everyone has rolled. */
-export function rollerSeat(index: number, entries: ChicagoEntry[]): number {
-  const n = entries.length;
-  for (let k = 0; k < n; k++) {
-    const s = (index + k) % n;
-    if (entries[s].roll === null) return s;
-  }
-  return -1;
-}
+/** Seat of whoever rolls next with the on-screen dice: everyone rolls once, in seat order, every round. -1 when all have. */
+export const rollerSeat = (entries: ChicagoEntry[]): number => entries.findIndex((e) => e.roll === null);

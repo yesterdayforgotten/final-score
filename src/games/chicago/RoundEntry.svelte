@@ -34,7 +34,7 @@
   const ways = $derived(waysTo(t));
   const entries = $derived(players.map((p) => round.entries[p.id]));
   const hits = $derived(entries.filter((e) => e.hit).length);
-  const seat = $derived(rollerSeat(round.index, entries));
+  const seat = $derived(rollerSeat(entries));
   const roller = $derived(mode === 'dice' && seat >= 0 ? players[seat] : null);
   const last = $derived(round.index + 1 >= ROUNDS);
 
@@ -64,13 +64,10 @@
   }
 
   function undoRoll() {
-    // The most recent roll belongs to the seat just before whoever is up (or the last seat once all have rolled).
-    const n = players.length;
+    // Rolls go in seat order, so the most recent is the last seat that has one.
     const all = players.map((p) => round.entries[p.id]);
-    const order = Array.from({ length: n }, (_, k) => (round.index + k) % n);
-    const done = order.filter((s) => all[s].roll !== null);
-    const s = done.at(-1);
-    if (s === undefined) return;
+    const s = all.findLastIndex((e) => e.roll !== null);
+    if (s < 0) return;
     all[s].roll = null;
     all[s].hit = false;
     haptics.tap();

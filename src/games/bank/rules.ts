@@ -1,3 +1,5 @@
+import type { Round } from '../types';
+
 export interface BankOptions {
   rounds: number;
 }
@@ -74,10 +76,10 @@ export function rollLabel(r: Roll, index: number): string {
 }
 
 /**
- * Seat index of whoever rolls next. Turns go round the table in seat order, starting one seat
- * further on each round, and skip anyone who has already banked.
+ * Seat index of whoever rolls next. Turns go round the table in seat order from `start` (the round's
+ * first roller), skipping anyone who has already banked.
  */
-export function rollerSeat(roundIndex: number, entries: BankEntry[], count: number): number {
+export function rollerSeat(start: number, entries: BankEntry[], count: number): number {
   const n = entries.length;
   const out = (seat: number, rolls: number) => {
     const e = entries[seat];
@@ -90,7 +92,24 @@ export function rollerSeat(roundIndex: number, entries: BankEntry[], count: numb
     }
     return from;
   };
-  let seat = roundIndex % n;
+  let seat = start % n;
   for (let j = 1; j <= count; j++) seat = advance(seat, j);
   return out(seat, count) ? advance(seat, count) : seat;
+}
+
+/**
+ * Seat that rolls first in round `index`. The dice keep passing round the table: whoever sits after the
+ * last roller of the previous round starts the next one.
+ */
+export function startSeat(rounds: Round<BankEntry>[], index: number, ids: string[]): number {
+  const n = ids.length;
+  let start = 0;
+  for (const r of [...rounds].sort((a, b) => a.index - b.index)) {
+    if (r.index >= index) break;
+    const count = bankState(r.data?.rolls ?? []).count;
+    if (!count) continue;
+    const entries = ids.map((id) => r.entries[id] ?? emptyEntry());
+    start = (rollerSeat(start, entries, count - 1) + 1) % n;
+  }
+  return start;
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from '../../components/Avatar.svelte';
   import Icon from '../../components/Icon.svelte';
+  import { nextField } from '../../lib/nextField';
   import { dealerSeat } from '../../lib/engine';
     import type { Player, RoundEntryProps } from '../types';
   import CardPicker from './CardPicker.svelte';
@@ -11,7 +12,8 @@
   const dealer = $derived(dealerSeat(round.index, players.length));
   const entered = $derived(players.filter((p) => score(round.entries[p.id]) !== null).length);
   const done = $derived(entered === players.length);
-  const ending = $derived(done && players.some((p) => before[p.id] + (score(round.entries[p.id]) ?? 0) >= game.options.target));
+  // Anyone left blank scored 0.
+  const ending = $derived(!editing && players.some((p) => before[p.id] + (score(round.entries[p.id]) ?? 0) >= game.options.target));
 
   let picking = $state<Player | null>(null);
 
@@ -29,6 +31,15 @@
     });
   }
 
+  function next() {
+    for (const p of players) {
+      const e = round.entries[p.id];
+      if (score(e) === null) e.value = 0;
+    }
+    onchange();
+    onnext();
+  }
+
   function useHand(h: F7Hand) {
     const p = picking;
     picking = null;
@@ -44,7 +55,7 @@
 
 <div class="sec" style="padding-top: 26px">
   <span>This round</span>
-  <span class:ok={done}>{entered} of {players.length} entered</span>
+  <span class:ok={done}>{entered} of {players.length} entered{done ? '' : ' · blank = 0'}</span>
 </div>
 
 <div class="card lift plist">
@@ -71,10 +82,9 @@
             <input
               class="ifield num"
               type="text"
-              inputmode="numeric"
+              inputmode="numeric" enterkeyhint="next" data-score onkeydown={nextField}
               pattern="[0-9]*"
-              enterkeyhint="next"
-              placeholder="Score"
+              placeholder="0"
               aria-label="{p.name}'s score"
               value={e.value ?? ''}
               oninput={(ev) => typed(e, ev.currentTarget.value)}
@@ -96,7 +106,7 @@
 </div>
 
 <div class="dock">
-  <button class="cta" disabled={!done} onclick={onnext}>
+  <button class="cta" onclick={next}>
     {#if editing}Done{:else if ending}Finish game{:else}Next round<Icon name="next" size={18} stroke={2.4} />{/if}
   </button>
 </div>

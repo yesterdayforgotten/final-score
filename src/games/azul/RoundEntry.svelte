@@ -57,6 +57,20 @@
   }
 
   const roundPts = (e: AzulEntry) => e.points + e.bonus;
+
+  // One player's board open at a time keeps the screen short; the first is open to start.
+  // Remembered per round, so a new round opens on the first player again.
+  let open = $state<{ round: number; id: string | null } | null>(null);
+  const expanded = $derived(open && open.round === round.index ? open.id : players[0]?.id ?? null);
+
+  function toggle(pid: string) {
+    open = { round: round.index, id: expanded === pid ? null : pid };
+  }
+
+  function openNext(i: number) {
+    open = { round: round.index, id: players[i + 1]?.id ?? null };
+    requestAnimationFrame(() => document.querySelector('.pc.open')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }
 </script>
 
 <div class="sec" style="padding-top: 26px">
@@ -67,18 +81,21 @@
 {#each players as p, i (p.id)}
   {@const e = round.entries[p.id]}
   {@const wall = walls[p.id]}
-  <div class="card pc" class:lift={i === 0}>
-    <div class="pc-h">
-      <Avatar player={p} />
+  {@const isOpen = expanded === p.id}
+  <div class="card pc" class:lift={isOpen} class:open={isOpen}>
+    <button class="pc-h tap" aria-expanded={isOpen} aria-label="{p.name}'s board" onclick={() => toggle(p.id)}>
+      <Avatar player={p} size={32} />
       <div class="who">
         <span class="nm"><span class="t">{p.name}</span></span>
-        <span class="sub num">{(before[p.id] ?? 0)} so far</span>
+        <span class="sub num">{(before[p.id] ?? 0)} so far{e.mode === 'wall' && e.placed.length ? ` · ${e.placed.length} ${e.placed.length === 1 ? 'tile' : 'tiles'}` : ''}</span>
       </div>
       <div class="res">
         <span class="delta {deltaClass(roundPts(e))}">{signed(roundPts(e))}</span>
         <span class="to">→ {Math.max(0, (before[p.id] ?? 0) + roundPts(e))}</span>
       </div>
-    </div>
+      <span class="chev" class:up={isOpen}><Icon name="down" size={18} /></span>
+    </button>
+    {#if isOpen}
 
     <div class="mode" role="radiogroup" aria-label="How to score {p.name}">
       <button role="radio" aria-checked={e.mode === 'wall'} class:on={e.mode === 'wall'} onclick={() => setMode(e, 'wall')}>Tap tiles</button>
@@ -119,6 +136,10 @@
         </div>
       {/if}
     {/if}
+    {#if i < players.length - 1}
+      <button class="nextp" onclick={() => openNext(i)}>Next: {players[i + 1].name}<Icon name="next" size={16} stroke={2.4} /></button>
+    {/if}
+    {/if}
   </div>
 {/each}
 
@@ -130,6 +151,11 @@
 
 <style>
   .end { color: var(--p-accent-text); font-weight: 800; }
+  .pc:not(.open) { padding-top: 8px; padding-bottom: 8px; }
+  .tap { width: 100%; text-align: left; }
+  .chev { flex: none; color: var(--p-muted); display: grid; transition: transform .2s ease; }
+  .chev.up { transform: rotate(180deg); }
+  .nextp { align-self: flex-end; display: flex; align-items: center; gap: 4px; font: 700 14px var(--f-ui); color: var(--p-accent-text); padding: 6px 4px 0; }
   .mode { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: var(--p-track); border-radius: 12px; }
   .mode button { height: 32px; border-radius: 9px; font: 600 13px var(--f-ui); color: var(--p-muted); }
   .mode button.on { background: var(--p-thumb); color: var(--p-on-thumb); font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.12); }

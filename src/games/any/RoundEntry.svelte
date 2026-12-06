@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from '../../components/Avatar.svelte';
   import Icon from '../../components/Icon.svelte';
+  import { nextField } from '../../lib/nextField';
   import { dealerSeat } from '../../lib/engine';
   import { deltaClass } from '../../lib/format';
   import type { RoundEntryProps } from '../types';
@@ -14,7 +15,8 @@
   const entered = $derived(players.filter((p) => round.entries[p.id].value !== null).length);
   const done = $derived(entered === players.length);
   const after = $derived(Object.fromEntries(players.map((p) => [p.id, (before[p.id] ?? 0) + (round.entries[p.id].value ?? 0)])));
-  const ending = $derived(done && !editing && isOver(game.options, round.index + 1, after));
+  // Anyone left blank scored 0.
+  const ending = $derived(!editing && isOver(game.options, round.index + 1, after));
   const dealer = $derived(dealerSeat(round.index, players.length));
 
   function typed(pid: string, raw: string) {
@@ -35,6 +37,12 @@
     }
   }
 
+  function next() {
+    for (const p of players) if (round.entries[p.id].value === null) round.entries[p.id].value = 0;
+    onchange();
+    onnext();
+  }
+
   const shown = (pid: string) => {
     const v = round.entries[pid].value;
     return v === null ? (negNext[pid] ? '−' : '') : v < 0 ? `−${-v}` : String(v);
@@ -43,7 +51,7 @@
 
 <div class="sec" style="padding-top: 26px">
   <span>Round {round.index + 1} scores</span>
-  <span class:ok={done}>{entered} of {players.length} entered</span>
+  <span class:ok={done}>{entered} of {players.length} entered{done ? '' : ' · blank = 0'}</span>
 </div>
 
 <div class="card lift plist">
@@ -65,9 +73,8 @@
         <input
           class="ifield num"
           type="text"
-          inputmode="numeric"
-          enterkeyhint="next"
-          placeholder="Score"
+          inputmode="numeric" enterkeyhint="next" data-score onkeydown={nextField}
+          placeholder="0"
           aria-label="{p.name}'s score"
           value={shown(p.id)}
           oninput={(ev) => typed(p.id, ev.currentTarget.value)}
@@ -82,7 +89,7 @@
 {/if}
 
 <div class="dock">
-  <button class="cta" disabled={!done} onclick={onnext}>
+  <button class="cta" onclick={next}>
     {#if editing}Done{:else if ending}Finish game{:else}Next round<Icon name="next" size={18} stroke={2.4} />{/if}
   </button>
 </div>

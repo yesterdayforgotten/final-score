@@ -54,15 +54,18 @@ await shot('02-sk-new');
 await page.getByRole('button', { name: /Start game/ }).click();
 await page.waitForSelector('text=Bids total');
 
-async function skRound(bids, tricks, bonus) {
+async function skRound(bids, tricks, bonus, allMade = false) {
   for (const [name, b] of Object.entries(bids)) await tap(page.getByRole('radiogroup', { name: `${name}'s bid` }).getByRole('radio', { name: String(b), exact: true }));
   await page.getByRole('button', { name: 'Enter tricks' }).click();
+  if (allMade) await tap(page.getByRole('button', { name: 'Everyone made their bid' }));
   for (const [name, t] of Object.entries(tricks)) await tap(page.getByRole('radiogroup', { name: `${name}'s tricks` }).getByRole('radio', { name: String(t), exact: true }));
   if (bonus) await bonus();
 }
 
 // Round 1 (1 card): Maya bid 1 took 1 (+20), Theo 0/0 (+10), Jules 1/0 (−10), Priya 0/0 (+10)
-await skRound({ Maya: 1, Theo: 0, Jules: 1, Priya: 0 }, { Maya: 1 });
+// Theo and Priya's bids are left blank: blank counts as 0.
+await skRound({ Maya: 1, Jules: 1 }, { Maya: 1 });
+await expect((await page.locator('.pc', { hasText: 'Theo' }).locator('.sub').innerText()).startsWith('Bid 0'), 'skull king: a blank bid counts as 0');
 for (const n of ['Theo', 'Jules', 'Priya'])
   await expect((await page.getByRole('radiogroup', { name: `${n}'s tricks` }).getByRole('radio', { name: '0', exact: true }).getAttribute('aria-checked')) === 'true', `${n}'s tricks fill in as 0 once the total is met`);
 await page.getByRole('button', { name: /Next round/ }).click();
@@ -70,10 +73,11 @@ await page.getByRole('button', { name: /Next round/ }).click();
 await page.waitForSelector('text=Round 2 of 10');
 await expect((await page.locator('.pc .nm .t').allInnerTexts()).join(',') === 'Maya,Theo,Jules,Priya', 'skull king cards stay in seat order between rounds');
 await expect((await page.locator('.pc', { has: page.locator('.dealer') }).locator('.nm .t').innerText()) === 'Theo', 'dealer badge moves to the next seat');
-await skRound({ Maya: 1, Theo: 0, Jules: 1, Priya: 1 }, { Maya: 1, Theo: 0, Jules: 1, Priya: 0 }, async () => {
+// "Everyone made their bid" fills in tricks = bids; then Priya's is corrected to 0.
+await skRound({ Maya: 1, Theo: 0, Jules: 1, Priya: 1 }, { Priya: 0 }, async () => {
   await tap(page.locator('.pc', { hasText: 'Jules' }).getByRole('button', { name: /Bonuses/ }));
   await tap(page.getByRole('switch', { name: 'Skull King taken' }));
-});
+}, true);
 await shot('03-sk-tricks-bonus');
 const totals = await page.locator('.tp .s').allInnerTexts();
 await expect(JSON.stringify(totals) === JSON.stringify(['40', '30', '50', '0']), `SK totals after 2 rounds ${totals}`);
@@ -313,6 +317,8 @@ await shot('19-any-new');
 await page.getByRole('button', { name: /Start game/ }).click();
 await page.waitForSelector('.gt >> text=Hearts');
 await page.getByLabel("Maya's score", { exact: true }).fill('30');
+await page.getByLabel("Maya's score", { exact: true }).press('Enter');
+await expect(await page.getByLabel("Theo's score", { exact: true }).evaluate((el) => el === document.activeElement), "keyboard Next moves to the next player's score");
 await tap(page.getByRole('button', { name: "Make Theo's score negative or positive" }));
 await page.getByLabel("Theo's score", { exact: true }).fill('5');
 await expect((await page.getByLabel("Theo's score", { exact: true }).inputValue()) === '−5', 'any game takes negative scores with ±');
@@ -336,9 +342,11 @@ await page.locator('.quick').getByRole('button', { name: /Maya/ }).click();
 await page.locator('.quick').getByRole('button', { name: /Theo/ }).click();
 await page.getByRole('button', { name: /Start game/ }).click();
 await page.waitForSelector('text=Tap the tiles each player placed');
-const azMaya = page.locator('.pc', { hasText: 'Maya' });
-const azTheo = page.locator('.pc', { hasText: 'Theo' });
+const azMaya = page.locator('.pc', { has: page.getByRole('button', { name: "Maya's board" }) });
+const azTheo = page.locator('.pc', { has: page.getByRole('button', { name: "Theo's board" }) });
 await tap(azMaya.getByRole('button', { name: 'Row 1, blue', exact: true }));
+await expect((await azTheo.getByRole('radio', { name: 'Type a number' }).count()) === 0, "azul: only one player's board is open at a time");
+await tap(page.getByRole('button', { name: 'Next: Theo' }));
 await tap(azTheo.getByRole('radio', { name: 'Type a number' }));
 await azTheo.getByLabel("Theo's points").fill('5');
 await page.getByRole('button', { name: /Next round/ }).click();
@@ -347,6 +355,8 @@ await tap(azMaya.getByRole('button', { name: 'Row 1, yellow', exact: true }));
 await expect((await azMaya.locator('.delta').innerText()) === '+2', 'azul counts linked tiles');
 await tap(azMaya.getByRole('radiogroup', { name: "Maya's floor tiles" }).getByRole('radio', { name: '2', exact: true }));
 await expect((await azMaya.locator('.delta').innerText()) === '0', 'azul floor penalty (2 tiles = −2)');
+await tap(page.getByRole('button', { name: "Theo's board" }));
+await page.waitForTimeout(350);
 await shot('22-azul-round');
 await azTheo.getByLabel("Theo's points").fill('3');
 await tap(azTheo.getByRole('switch', { name: 'Theo finished a row' }));
@@ -460,13 +470,14 @@ await expect((await page.locator('.pc', { hasText: 'Maya' }).locator('.sub').inn
 await page.getByRole('button', { name: /Next round/ }).click();
 await page.waitForSelector('text=Who rolled 3?');
 await tap(page.getByRole('radio', { name: 'On-screen dice' }));
-await page.waitForSelector("text=Theo's roll");
-await tap(page.getByRole('button', { name: /^Roll the dice/ }));
 await page.waitForSelector("text=Maya's roll");
+await tap(page.getByRole('button', { name: /^Roll the dice/ }));
+await page.waitForSelector("text=Theo's roll");
 await tap(page.getByRole('button', { name: 'Undo', exact: true }));
-await page.waitForSelector("text=Theo's roll");
-await tap(page.getByRole('button', { name: /^Roll the dice/ }));
 await page.waitForSelector("text=Maya's roll");
+await expect(true, 'chicago: the same seat order every round, and undo takes back the last roll');
+await tap(page.getByRole('button', { name: /^Roll the dice/ }));
+await page.waitForSelector("text=Theo's roll");
 await tap(page.getByRole('button', { name: /^Roll the dice/ }));
 await page.getByRole('button', { name: /Next round/ }).waitFor();
 await page.waitForTimeout(1200);

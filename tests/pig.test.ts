@@ -64,10 +64,10 @@ describe('chicago', () => {
     expect([2, 7, 12].map(waysTo)).toEqual([1, 6, 1]);
   });
 
-  it('on-screen rolls start one seat further each round', () => {
+  it('on-screen rolls go in seat order every round', () => {
     const e = (rolled: boolean) => ({ hit: false, roll: rolled ? [1, 2] : null });
-    expect(rollerSeat(1, [e(false), e(false), e(false)])).toBe(1);
-    expect(rollerSeat(1, [e(false), e(true), e(true)])).toBe(0);
-    expect(rollerSeat(1, [e(true), e(true), e(true)])).toBe(-1);
+    expect(rollerSeat([e(false), e(false), e(false)])).toBe(0);
+    expect(rollerSeat([e(true), e(false), e(false)])).toBe(1);
+    expect(rollerSeat([e(true), e(true), e(true)])).toBe(-1);
   });
 });

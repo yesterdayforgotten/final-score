@@ -5,9 +5,9 @@
   import Sheet from '../../components/Sheet.svelte';
   import { haptics } from '../../lib/haptics';
   import type { RoundEntryProps } from '../types';
-  import { bankState, rollerSeat, rollFromDice, rollLabel, SAFE_ROLLS, type BankEntry, type BankOptions, type Roll } from './rules';
+  import { bankState, rollerSeat, startSeat, rollFromDice, rollLabel, SAFE_ROLLS, type BankEntry, type BankOptions, type Roll } from './rules';
 
-  let { game, round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<BankOptions, BankEntry> = $props();
+  let { game, round = $bindable(), players, before, rounds: allRounds, editing, onchange, onnext }: RoundEntryProps<BankOptions, BankEntry> = $props();
 
   const MODE_KEY = 'fs.bank.dice';
   let mode = $state<'dice' | 'keypad'>(readMode());
@@ -41,7 +41,8 @@
   // Game totals including anything banked this round, and the gap to the leader.
   const live = $derived(Object.fromEntries(players.map((p) => [p.id, (before[p.id] ?? 0) + (round.entries[p.id].banked ?? 0)])));
   const top = $derived(Math.max(...Object.values(live)));
-  const roller = $derived(over ? null : players[rollerSeat(round.index, entries, st.count)]);
+  const start = $derived(startSeat(allRounds, round.index, players.map((p) => p.id)));
+  const roller = $derived(over ? null : players[rollerSeat(start, entries, st.count)]);
 
   // Big confirmation of each roll, shown over everything for about a second.
   let flash = $state<{ id: number; big: string; sub: string; tone: 'add' | 'dbl' | 'bust' } | null>(null);

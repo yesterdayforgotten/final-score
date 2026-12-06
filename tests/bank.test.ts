@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bankState, rollerSeat, rollFromDice, type BankEntry, type Roll } from '../src/games/bank/rules';
+import { bankState, rollerSeat, rollFromDice, startSeat, type BankEntry, type Roll } from '../src/games/bank/rules';
+import type { Round } from '../src/games/types';
 
 const r = (sum: number, doubles = false): Roll => ({ sum, doubles });
 
@@ -52,5 +53,30 @@ describe('whose roll', () => {
   it('moves on when the current roller banks', () => {
     // Seat 2 was due to roll after 2 rolls, then banked.
     expect(rollerSeat(0, [e(), e(), e(2), e()], 2)).toBe(3);
+  });
+});
+
+describe('who starts each round', () => {
+  const ids = ['a', 'b', 'c'];
+  const round = (index: number, rolls: number[], banked: Record<string, number> = {}): Round<BankEntry> => ({
+    id: `g:${index}`, gameId: 'g', index, updatedAt: 0,
+    data: { rolls: rolls.map((sum) => ({ sum, doubles: false })) },
+    entries: Object.fromEntries(ids.map((id) => [id, { banked: banked[id] != null ? 10 : null, at: banked[id] ?? null, busted: false }])),
+  });
+
+  it('the first round starts with the first seat', () => {
+    expect(startSeat([], 0, ids)).toBe(0);
+  });
+
+  it('the dice keep passing: the next round starts after whoever rolled last', () => {
+    // a, b, c, a, b rolled; b rolled the 7, so c starts round 2.
+    expect(startSeat([round(0, [4, 5, 6, 8, 7])], 1, ids)).toBe(2);
+    // Then c, a, b, c roll; c rolls the 7 so a starts round 3.
+    expect(startSeat([round(0, [4, 5, 6, 8, 7]), round(1, [4, 5, 6, 7])], 2, ids)).toBe(0);
+  });
+
+  it('banked players are skipped when working out the last roller', () => {
+    // b banked after roll 1: rolls go a, c, a, c, a. a rolled the 7, so b (back in for the new round) starts.
+    expect(startSeat([round(0, [4, 5, 6, 8, 7], { b: 1 })], 1, ids)).toBe(1);
   });
 });
