@@ -91,6 +91,8 @@
   .nm { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nm-beat-the-heat { font-size: 14px; font-weight: 400; }
   .nm-azul { letter-spacing: .05em; }
+  .nm-pig { font-weight: 400; font-size: 20px; }
+  .nm-chicago { font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
   .off .nm, .off .sw { opacity: .4; }
   .mv { display: flex; flex: none; }
   .mv button { width: 32px; height: 36px; display: grid; place-items: center; color: var(--p-muted); }
@@ -104,4 +106,6 @@
   .tile-beat-the-heat { background: linear-gradient(140deg, #ffd34d, #d0301f); }
   .tile-qwixx { background: linear-gradient(140deg, #4a4f63, #14151b); }
   .tile-any { background: linear-gradient(140deg, #7d8cff, #232c80); }
+  .tile-pig { background: linear-gradient(140deg, #c98257, #4a2a17); }
+  .tile-chicago { background: linear-gradient(140deg, #9bd8f5, #1f6fa6); }
 </style>

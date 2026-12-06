@@ -198,6 +198,14 @@
   .tile-qwixx h2 { font-weight: 800; font-size: 34px; letter-spacing: -.02em; }
   .tile-qwixx .art { width: 140px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
   .tile-qwixx .art :global(svg) { width: 100%; height: auto; display: block; }
+  .tile-pig { background: radial-gradient(120% 100% at 85% 0%, #c98257 0%, #8a5233 50%, #4a2a17 100%); color: #ffe4ec; }
+  .tile-pig h2 { font-family: var(--f-pig); font-weight: 400; font-size: 38px; letter-spacing: .02em; }
+  .tile-pig .art { width: 130px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+  .tile-pig .art :global(svg) { width: 100%; height: auto; display: block; }
+  .tile-chicago { background: radial-gradient(120% 100% at 85% 0%, #9bd8f5 0%, #4fb0e3 45%, #1f6fa6 100%); color: #fff; }
+  .tile-chicago h2 { font-family: var(--f-chicago); font-weight: 800; font-size: 38px; text-transform: uppercase; letter-spacing: .03em; }
+  .tile-chicago .art { width: 140px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }
+  .tile-chicago .art :global(svg) { width: 100%; height: auto; display: block; }
   .tile-bank { background: radial-gradient(120% 100% at 85% 0%, #23966b 0%, #11573f 50%, #08291e 100%); color: #f6ecc9; }
   .tile-bank h2 { font-size: 32px; font-weight: 400; letter-spacing: .02em; }
   .tile-bank .art { width: 150px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.35)); }

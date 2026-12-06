@@ -341,6 +341,8 @@
   :global(.t-heat) .gt { font-size: 28px; }
   :global(.t-qwixx) .gt { font-weight: 800; font-size: 36px; letter-spacing: -.02em; }
   :global(.t-any) .gt { font-weight: 800; font-size: 34px; letter-spacing: -.02em; }
+  :global(.t-pig) .gt { font-size: 40px; letter-spacing: .02em; }
+  :global(.t-chicago) .gt { font-weight: 800; font-size: 40px; text-transform: uppercase; letter-spacing: .03em; }
   :global(.t-herd) .gt { font-size: 34px; }
   :global(.t-bank) .gt { font-size: 40px; letter-spacing: .02em; }
   .ut { font: 800 32px var(--f-ui) !important; letter-spacing: -.02em; color: var(--p-hdr-fg); }

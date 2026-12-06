@@ -5,6 +5,8 @@ import '@fontsource/alfa-slab-one';
 import '@fontsource/lilita-one';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/bungee';
+import '@fontsource/chewy';
+import '@fontsource-variable/big-shoulders-display';
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';

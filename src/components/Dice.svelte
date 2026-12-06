@@ -1,12 +1,16 @@
 <script lang="ts">
   import { haptics } from '../lib/haptics';
 
-  /** Two on-screen dice. Tap to roll; they tumble briefly, then report the faces. */
+  /** On-screen dice (two by default). Tap to roll; they tumble briefly, then report the faces. */
   let {
-    faces = $bindable<[number, number]>([1, 1]),
+    faces = $bindable<number[]>([1, 1]),
+    count = 2,
     disabled = false,
     onroll,
-  }: { faces?: [number, number]; disabled?: boolean; onroll: (a: number, b: number) => void } = $props();
+  }: { faces?: number[]; count?: number; disabled?: boolean; onroll: (...faces: number[]) => void } = $props();
+
+  const shown = $derived(Array.from({ length: count }, (_, i) => faces[i] ?? 1));
+  const roll1 = () => Array.from({ length: count }, d6);
 
   let rolling = $state(false);
 
@@ -30,7 +34,7 @@
   function roll() {
     if (rolling || disabled) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const result: [number, number] = [d6(), d6()];
+    const result = roll1();
     if (reduce) {
       faces = result;
       onroll(...result);
@@ -38,7 +42,7 @@
     }
     rolling = true;
     haptics.rattle();
-    const flicker = setInterval(() => (faces = [d6(), d6()]), 70);
+    const flicker = setInterval(() => (faces = roll1()), 70);
     setTimeout(() => {
       clearInterval(flicker);
       faces = result;
@@ -48,8 +52,8 @@
   }
 </script>
 
-<button class="dice" class:rolling {disabled} onclick={roll} aria-label={rolling ? 'Rolling' : `Roll the dice. Last roll ${faces[0]} and ${faces[1]}`}>
-  {#each faces as f, i}
+<button class="dice" class:rolling {disabled} onclick={roll} aria-label={rolling ? 'Rolling' : `Roll the ${count === 1 ? 'die' : 'dice'}. Last roll ${shown.join(' and ')}`}>
+  {#each shown as f, i}
     <span class="die d{i}" aria-hidden="true">
       {#each { length: 9 } as _, cell}<i class:on={PIPS[f].includes(cell)}></i>{/each}
     </span>

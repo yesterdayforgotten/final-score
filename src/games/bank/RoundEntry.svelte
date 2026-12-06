@@ -11,7 +11,7 @@
 
   const MODE_KEY = 'fs.bank.dice';
   let mode = $state<'dice' | 'keypad'>(readMode());
-  let faces = $state<[number, number]>([3, 4]);
+  let faces = $state<number[]>([3, 4]);
 
   function readMode(): 'dice' | 'keypad' {
     try {
