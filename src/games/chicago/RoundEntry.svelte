@@ -5,7 +5,7 @@
   import Icon from '../../components/Icon.svelte';
   import { haptics } from '../../lib/haptics';
   import type { RoundEntryProps } from '../types';
-  import { diceOf, isRace, outcomes, raceSeat, rollerSeat, roundsOf, targetOf, waysTo, type ChicagoEntry, type ChicagoOptions, type ChicagoRound } from './rules';
+  import { diceOf, isRace, makes, outcomes, raceSeat, rollerSeat, roundsOf, targetOf, waysTo, type ChicagoEntry, type ChicagoOptions, type ChicagoRound } from './rules';
 
   let { game, round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<ChicagoOptions, ChicagoEntry> = $props();
 
@@ -66,11 +66,11 @@
     const e = round.entries[roller.id];
     const sum = f.reduce((a, x) => a + x, 0);
     e.roll = f;
-    e.hit = sum === t;
+    e.hit = makes(f, t);
     if (race) round.data = { ...data, history: [...history, { seat: s, faces: f }], rolls: history.length + 1 };
     if (e.hit) haptics.bonus();
     else haptics.land();
-    flash = { id: (flash?.id ?? 0) + 1, big: String(sum), sub: e.hit ? `${name} scores ${t}!` : `${name} misses`, tone: e.hit ? 'good' : 'add' };
+    flash = { id: (flash?.id ?? 0) + 1, big: dice === 3 ? f.join(' ') : String(sum), sub: e.hit ? `${name} scores ${t}!` : `${name} misses`, tone: e.hit ? 'good' : 'add' };
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (flash = null), 1100);
     onchange();
@@ -128,7 +128,7 @@
         <Avatar player={p} size={32} />
         <div class="who">
           <span class="nm"><span class="t">{p.name}</span>{#if roller?.id === p.id}<span class="upnext">Rolling</span>{/if}</span>
-          <span class="sub num">{(before[p.id] ?? 0) + (e.hit ? t : 0)} total{#if e.roll}{' · '}rolled {e.roll.reduce((a, f) => a + f, 0)}{/if}</span>
+          <span class="sub num">{(before[p.id] ?? 0) + (e.hit ? t : 0)} total{#if e.roll}{' · '}rolled {e.roll.length > 2 ? e.roll.join(' ') : e.roll[0] + e.roll[1]}{/if}</span>
         </div>
         <button class="hitb" class:on={e.hit} aria-pressed={e.hit} aria-label="{p.name} rolled {t}" onclick={() => toggle(p.id)}>
           {#if e.hit}<Icon name="check" size={16} stroke={3} />+{t}{:else}Hit{/if}

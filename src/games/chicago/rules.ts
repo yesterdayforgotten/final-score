@@ -1,5 +1,5 @@
 export interface ChicagoOptions {
-  /** Two dice (2 up to 12, 11 rounds) or three (3 up to 18, 16 rounds). */
+  /** Two dice, or three and use any two of them. Either way 11 rounds, 2 up to 12. */
   dice?: 2 | 3;
   /** First to roll it: players take turns rolling until someone hits, and only they score. */
   race?: boolean;
@@ -26,18 +26,28 @@ export const emptyRound = (): ChicagoRound => ({ done: false, rolls: 0 });
 export const diceOf = (o: ChicagoOptions | undefined): 2 | 3 => (o?.dice === 3 ? 3 : 2);
 export const isRace = (o: ChicagoOptions | undefined) => o?.race === true;
 
-/** 11 rounds with two dice, 16 with three. */
-export const roundsOf = (o: ChicagoOptions | undefined) => 5 * diceOf(o) + 1;
+export const ROUNDS = 11;
+export const roundsOf = (_o?: ChicagoOptions) => ROUNDS;
 
-/** The total to roll in round `index` (0-based): the lowest possible first, the highest last. */
-export const targetOf = (index: number, o?: ChicagoOptions) => index + diceOf(o);
+/** The total to roll in round `index` (0-based): 2 in the first round, 12 in the last. */
+export const targetOf = (index: number, _o?: ChicagoOptions) => index + 2;
+
+/** Does the roll make `n`? With three dice, any two of them may be used. */
+export function makes(faces: number[], n: number): boolean {
+  if (faces.length < 3) return faces.reduce((a, f) => a + f, 0) === n;
+  return faces.some((a, i) => faces.some((b, j) => j > i && a + b === n));
+}
 
 const WAYS: Record<2 | 3, number[]> = { 2: [], 3: [] };
-for (let a = 1; a <= 6; a++)
-  for (let b = 1; b <= 6; b++) {
-    WAYS[2][a + b] = (WAYS[2][a + b] ?? 0) + 1;
-    for (let c = 1; c <= 6; c++) WAYS[3][a + b + c] = (WAYS[3][a + b + c] ?? 0) + 1;
-  }
+for (let n = 2; n <= 12; n++) {
+  WAYS[2][n] = 0;
+  WAYS[3][n] = 0;
+  for (let a = 1; a <= 6; a++)
+    for (let b = 1; b <= 6; b++) {
+      if (a + b === n) WAYS[2][n]++;
+      for (let c = 1; c <= 6; c++) if (makes([a, b, c], n)) WAYS[3][n]++;
+    }
+}
 
 /** How many of the 36 (two dice) or 216 (three dice) rolls make `n`. */
 export const waysTo = (n: number, dice: 2 | 3 = 2) => WAYS[dice === 3 ? 3 : 2][n] ?? 0;

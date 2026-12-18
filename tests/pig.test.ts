@@ -72,15 +72,19 @@ describe('chicago', () => {
   });
 });
 
-import { diceOf, raceSeat, roundsOf } from '../src/games/chicago/rules';
+import { diceOf, makes, raceSeat, roundsOf } from '../src/games/chicago/rules';
 
 describe('chicago variants', () => {
-  it('three dice: 16 rounds from 3 to 18', () => {
+  it('three dice: still 2 to 12, using any two of the three', () => {
     const o = { dice: 3 as const };
-    expect(roundsOf(o)).toBe(16);
-    expect([targetOf(0, o), targetOf(15, o)]).toEqual([3, 18]);
-    expect([3, 10, 18].map((n) => waysTo(n, 3))).toEqual([1, 27, 1]);
-    expect(chicagoScore({ hit: true, roll: null }, 15, o)).toBe(18);
+    expect(roundsOf(o)).toBe(11);
+    expect([targetOf(0, o), targetOf(10, o)]).toEqual([2, 12]);
+    expect(makes([1, 5, 6], 11)).toBe(true);
+    expect(makes([1, 5, 6], 12)).toBe(false);
+    expect(makes([3, 4], 7)).toBe(true);
+    // Double 1s need two of the three dice to be 1: 3·5 + 1 = 16 of 216.
+    expect(waysTo(2, 3)).toBe(16);
+    expect(waysTo(2, 3)).toBeGreaterThan((waysTo(2) / 36) * 216);
   });
 
   it('old games without options play two dice', () => {
