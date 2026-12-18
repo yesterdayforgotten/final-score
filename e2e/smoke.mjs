@@ -468,6 +468,27 @@ await page.getByRole('button', { name: 'Finish game' }).click();
 await page.waitForSelector('text=Maya wins');
 await expect((await page.locator('.total').allInnerTexts()).join(',') === '101,0', 'pig: first to 100 wins straight away');
 
+await page.goto(base + '#/g/pig/new');
+await page.locator('.quick').getByRole('button', { name: /Maya/ }).click();
+await page.locator('.quick').getByRole('button', { name: /Theo/ }).click();
+await tap(page.getByRole('radio', { name: 'Big Pig' }));
+await tap(page.getByRole('radio', { name: '50' }));
+await tap(page.getByRole('radio', { name: 'Last turns' }));
+await page.getByRole('button', { name: /Start game/ }).click();
+await page.waitForSelector("text=Maya's turn");
+await tap(page.getByRole('radio', { name: 'My dice' }));
+await tap(page.getByRole('button', { name: 'Rolled double 6s' }));
+await tap(page.getByRole('button', { name: 'Rolled double 1s' }));
+await expect((await page.locator('.tt .num').innerText()) === '49', 'big pig: double 6s are 24 and double 1s are 25');
+await tap(page.getByRole('button', { name: 'Rolled 4' }));
+await tap(page.getByRole('button', { name: /Hold · bank 53/ }));
+await page.waitForSelector("text=Theo's turn");
+await expect((await page.locator('.hint').innerText()).includes('Last turn'), 'pig: last turns for everyone else after someone reaches the target');
+await tap(page.getByRole('button', { name: 'Rolled a single 1' }));
+await page.getByRole('button', { name: 'Finish game' }).click();
+await page.waitForSelector('text=Maya wins');
+await expect(true, 'pig: the game ends after the last turns');
+
 // ---------- Chicago ----------
 await page.goto(base + '#/');
 await page.getByRole('button', { name: /^Chicago/ }).click();

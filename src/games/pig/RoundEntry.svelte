@@ -5,9 +5,9 @@
   import Icon from '../../components/Icon.svelte';
   import { haptics } from '../../lib/haptics';
   import type { RoundEntryProps } from '../types';
-  import { currentSeat, isOver, rollEffect, rollFromDice, rollLabel, score, turnTotal, type PigEntry, type PigOptions, type PigRoll } from './rules';
+  import { currentSeat, finishOf, isBig, isOver, lastTurns, rollEffect, rollFromDice, rollLabel, rollPoints, score, turnTotal, type PigEntry, type PigOptions, type PigRoll } from './rules';
 
-  let { game, round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<PigOptions, PigEntry> = $props();
+  let { game, round = $bindable(), players, before, rounds: allRounds, editing, onchange, onnext }: RoundEntryProps<PigOptions, PigEntry> = $props();
 
   const MODE_KEY = 'fs.pig.dice';
   let mode = $state<'dice' | 'keypad'>(readMode());
@@ -32,15 +32,20 @@
 
   const dice = $derived(game.options.dice === 2 ? 2 : 1);
   const target = $derived(game.options.target);
+  const big = $derived(isBig(game.options));
+  const finish = $derived(finishOf(game.options));
+  // Every round so far, with this one as it stands now.
+  const sofar = $derived([...allRounds.filter((r) => r.index !== round.index), round]);
+  const last = $derived(finish === 'last' ? lastTurns(game, sofar) : { reached: false, left: 0 });
   const entries = $derived(players.map((p) => round.entries[p.id]));
   const seat = $derived(round.data?.done ? -1 : currentSeat(entries));
   const roller = $derived(seat >= 0 ? players[seat] : null);
   const cur = $derived(roller ? round.entries[roller.id] : null);
-  const tt = $derived(cur ? turnTotal(cur) : 0);
+  const tt = $derived(cur ? turnTotal(cur, big) : 0);
   const over = $derived(roller === null);
   // Game totals including turns finished this round.
-  const live = $derived(Object.fromEntries(players.map((p) => [p.id, (before[p.id] ?? 0) + (score(round.entries[p.id]) ?? 0)])));
-  const ending = $derived(over && !editing && isOver(game, live));
+  const live = $derived(Object.fromEntries(players.map((p) => [p.id, (before[p.id] ?? 0) + (score(round.entries[p.id], game.options) ?? 0)])));
+  const ending = $derived(over && !editing && isOver(game, live, sofar));
   const reached = $derived(players.filter((p) => live[p.id] >= target));
   const canUndo = $derived(entries.some((e) => e.rolls.length > 0));
   const mine = $derived(roller ? before[roller.id] ?? 0 : 0);
@@ -55,6 +60,13 @@
     flashTimer = setTimeout(() => (flash = null), 1100);
   }
 
+  /** Last-turns rule: end the round as soon as everyone else has had their last turn. */
+  function checkLast() {
+    if (finish !== 'last') return;
+    const l = lastTurns(game, [...allRounds.filter((r) => r.index !== round.index), round]);
+    if (l.reached && l.left === 0) round.data = { ...(round.data ?? {}), done: true };
+  }
+
   function addRoll(r: PigRoll) {
     if (!roller || !cur) return;
     // Hold on to this player's entry: ending the turn moves `roller` and `cur` on.
@@ -62,7 +74,7 @@
     const name = roller.name;
     const had = mine;
     e.rolls = [...e.rolls, r];
-    const effect = rollEffect(r, dice);
+    const effect = rollEffect(r, dice, big);
     if (effect === 'wipe') {
       e.lost = Math.max(0, had);
       e.end = 'wipe';
@@ -73,9 +85,13 @@
       haptics.bust();
       showFlash(dice === 2 ? 'A 1' : '1', 'Pig! Turn over', 'bad');
     } else {
-      haptics.land();
-      showFlash(`+${r.sum}`, `Turn total ${turnTotal(e)}`, 'add');
+      const pts = rollPoints(r, big);
+      if (big && r.ones >= 2) haptics.bonus();
+      else haptics.land();
+      const what = big && r.ones >= 2 ? 'Snake eyes! ' : big && r.double ? 'Doubles! ' : '';
+      showFlash(`+${pts}`, `${what}Turn total ${turnTotal(e, big)}`, 'add');
     }
+    if (e.end) checkLast();
     onchange();
   }
 
@@ -85,11 +101,17 @@
     const name = roller.name;
     const points = tt;
     const total = mine + points;
+    const first = total >= target && !last.reached;
     cur.end = 'held';
     // Classic rules: the first to reach the target wins straight away.
-    if (!game.options.equalTurns && total >= target) round.data = { ...(round.data ?? {}), done: true };
+    if (finish === 'now' && total >= target) round.data = { ...(round.data ?? {}), done: true };
+    checkLast();
     haptics.confirm();
-    showFlash(`+${points}`, total >= target ? `${name} reaches ${total}!` : `${name} holds · ${total}`, 'good');
+    showFlash(
+      `+${points}`,
+      first && finish === 'last' ? `${name} reaches ${total}! Last turns` : total >= target ? `${name} reaches ${total}!` : `${name} holds · ${total}`,
+      'good',
+    );
     onchange();
   }
 
@@ -116,7 +138,7 @@
 
   function status(pid: string): { text: string; tone: string } {
     const e = round.entries[pid];
-    if (e.end === 'held') return { text: `+${turnTotal(e)}`, tone: 'good' };
+    if (e.end === 'held') return { text: `+${turnTotal(e, big)}`, tone: 'good' };
     if (e.end === 'pig') return { text: 'Rolled a 1', tone: 'bad' };
     if (e.end === 'wipe') return { text: `Snake eyes −${e.lost}`, tone: 'bad' };
     if (roller?.id === pid) return { text: 'Rolling', tone: 'now' };
@@ -150,7 +172,9 @@
       </div>
     {/if}
     <p class="hint">
-      {#if tt > 0}Hold now for <b class="num">{mine + tt}</b>{mine + tt >= target ? ': that wins!' : ''}
+      {#if last.reached}<b class="lt">Last turn{last.left > 1 ? ` · ${last.left} to go` : ''}</b>{' · '}{/if}
+      {#if tt > 0}Hold now for <b class="num">{mine + tt}</b>{mine + tt >= target ? (finish === 'now' ? ': that wins!' : ': that reaches it!') : ''}
+      {:else if big}Roll both dice: a 1 ends the turn; doubles count double, double 1s are 25
       {:else if dice === 2}Roll both dice: a 1 ends the turn, double 1s lose everything
       {:else}Roll the die: a 1 ends the turn and loses its points{/if}
     </p>
@@ -158,7 +182,7 @@
     <div class="fin">
       {#if reached.length}
         <b>{reached.map((p) => p.name).join(' & ')} {reached.length === 1 ? 'reaches' : 'reach'} {target}!</b>
-        <span>{ending ? 'Game over' : 'Round over'}</span>
+        <span>{ending ? 'Game over' : last.reached ? `Round over · last turns continue (${last.left} to go)` : 'Round over'}</span>
       {:else}
         <b>Round {round.index + 1} done</b>
         <span>Everyone has had a turn</span>
@@ -216,7 +240,13 @@
           <button class="key num" aria-label="Rolled {k}" onclick={() => addRoll({ sum: k, ones: 0 })}>{k}</button>
         {/each}
         <button class="key one" aria-label="Rolled a single 1" onclick={() => addRoll({ sum: 1, ones: 1 })}>A 1</button>
-        <button class="key one two" aria-label="Rolled double 1s" onclick={() => addRoll({ sum: 2, ones: 2 })}>1 + 1</button>
+        <button class="key one two" class:good={big} aria-label="Rolled double 1s" onclick={() => addRoll({ sum: 2, ones: 2 })}>1 + 1</button>
+        {#if big}
+          {#each [2, 3, 4, 5, 6] as d}
+            <button class="key dbl num" aria-label="Rolled double {d}s" onclick={() => addRoll({ sum: d * 2, ones: 0, double: true })}>{d}+{d}</button>
+          {/each}
+          <span class="dlab">doubles ×2</span>
+        {/if}
       </div>
     {/if}
     <button class="cta hold" disabled={tt <= 0} onclick={hold}>
@@ -272,6 +302,10 @@
   .key:active { transform: scale(.96); }
   .key.one { background: var(--p-bad-soft); color: var(--p-bad); font-size: 16px; }
   .key.two { grid-column: span 2; }
+  .key.one.good { background: var(--p-good-soft, var(--p-track)); color: var(--p-good); }
+  .key.dbl { font-size: 15px; background: var(--p-accent-soft); color: var(--p-accent-text); }
+  .dlab { align-self: center; text-align: center; font: 700 10.5px var(--f-ui); color: var(--p-muted); line-height: 1.1; }
+  .lt { color: var(--p-accent-text) !important; }
   .hold { flex: none; }
   .row { display: flex; gap: 10px; }
 </style>

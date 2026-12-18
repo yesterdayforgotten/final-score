@@ -98,3 +98,32 @@ describe('chicago variants', () => {
     expect(raceSeat(1, 4, 3)).toBe(2);
   });
 });
+
+import { lastTurns, rollPoints, finishOf } from '../src/games/pig/rules';
+
+describe('pig variants', () => {
+  it('Big Pig: doubles count double, double 1s are 25 and keep the turn going', () => {
+    expect(rollPoints({ sum: 8, ones: 0, double: true }, true)).toBe(16);
+    expect(rollPoints({ sum: 8, ones: 0, double: true }, false)).toBe(8);
+    expect(rollPoints({ sum: 2, ones: 2 }, true)).toBe(25);
+    expect(rollEffect({ sum: 2, ones: 2 }, 2, true)).toBe('add');
+    expect(rollEffect({ sum: 5, ones: 1 }, 2, true)).toBe('pig');
+    expect(score(entry([{ sum: 6, ones: 0, double: true }, r(2, 2)], 'held'), { target: 100, dice: 2, equalTurns: false, big: true })).toBe(37);
+  });
+
+  it('old games keep their finish rule', () => {
+    expect(finishOf({ target: 100, dice: 1, equalTurns: true })).toBe('round');
+    expect(finishOf({ target: 100, dice: 1, equalTurns: false })).toBe('now');
+  });
+
+  it('last turns: once someone reaches the target, everyone else gets one more turn', () => {
+    const g: Game<PigOptions> = { ...game({ target: 20, finish: 'last' }), playerIds: ['a', 'b', 'c'] };
+    // b reaches 20 in round 1; c still has a turn in round 1, then a in round 2.
+    const r1 = round(0, { a: entry([r(5)], 'held'), b: entry([r(6), r(6), r(6), r(2)], 'held'), c: entry([r(4)], 'held') });
+    expect(lastTurns(g, [r1])).toEqual({ reached: true, left: 1 });
+    expect(isOver(g, { a: 5, b: 20, c: 4 }, [r1])).toBe(false);
+    const r2 = round(1, { a: entry([r(1, 1)], 'pig'), b: entry([]), c: entry([]) });
+    expect(lastTurns(g, [r1, r2])).toEqual({ reached: true, left: 0 });
+    expect(isOver(g, { a: 5, b: 20, c: 4 }, [r1, r2])).toBe(true);
+  });
+});
