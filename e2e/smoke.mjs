@@ -406,6 +406,17 @@ await tap(page.getByRole('button', { name: 'Roll dice on screen' }));
 await tap(page.getByRole('button', { name: 'Roll the dice' }));
 await page.waitForTimeout(800);
 await shot('27-qwixx-sheet');
+await page.getByRole('button', { name: /End turn · Maya takes a penalty/ }).waitFor();
+await expect(true, 'qwixx: the app tracks whose roll it is; crossing nothing costs a penalty');
+const mayaChip = page.locator('.pk:not(.more)', { hasText: 'Maya' }).locator('.chip:not([disabled])').first();
+await tap(mayaChip);
+await page.getByRole('button', { name: "End Maya's turn" }).waitFor();
+await expect((await page.locator('.pk:not(.more)', { hasText: 'Theo' }).locator('.chip:not([disabled])').count()) >= 1, 'qwixx: everyone may cross the white sum');
+await tap(mayaChip);
+await tap(page.getByRole('button', { name: /End turn · Maya takes a penalty/ }));
+await page.waitForSelector('text=Turn 2 · round 1');
+await expect((await page.locator('.roller').innerText()).includes('Theo'), 'qwixx: the dice pass to the next player');
+await expect((await page.locator('.sheet', { hasText: 'Maya' }).locator('.tot').innerText()) === '-6', 'qwixx: the penalty is added');
 await tap(page.locator('.sheet', { hasText: 'Theo' }).locator('.ph'));
 await tap(page.getByRole('radio', { name: 'Enter counts' }));
 for (let i = 0; i < 6; i++) await tap(page.getByRole('button', { name: 'More red crosses' }));
@@ -416,7 +427,7 @@ await page.waitForSelector('text=two rows locked');
 await expect(true, 'qwixx: two locked rows end the game');
 await page.getByRole('button', { name: 'Finish game' }).click();
 await page.waitForSelector('text=Theo wins');
-await expect((await page.locator('.total').allInnerTexts()).join(',') === '56,-1', 'qwixx final totals (each locked row of 6 + lock = 28)');
+await expect((await page.locator('.total').allInnerTexts()).join(',') === '56,-6', 'qwixx final totals (each locked row of 6 + lock = 28)');
 
 // ---------- Pig ----------
 await page.goto(base + '#/');
@@ -489,6 +500,25 @@ await page.waitForSelector('text=Who rolled 12?');
 await page.getByRole('button', { name: 'Finish game' }).click();
 await page.waitForSelector('text=Final scores');
 await expect(true, 'chicago: 11 rounds, 2 to 12');
+
+await page.goto(base + '#/g/chicago/new');
+await page.locator('.quick').getByRole('button', { name: /Maya/ }).click();
+await page.locator('.quick').getByRole('button', { name: /Theo/ }).click();
+await tap(page.getByRole('radio', { name: 'Three' }));
+await tap(page.getByRole('switch', { name: 'First to roll it' }));
+await page.getByRole('button', { name: /Start game/ }).click();
+await page.waitForSelector('text=Who rolled 3 first?');
+await tap(page.getByRole('radio', { name: 'My dice' }));
+await tap(page.getByRole('button', { name: 'Maya rolled 3' }));
+await tap(page.getByRole('button', { name: 'Theo rolled 3' }));
+await expect((await page.getByRole('button', { name: 'Maya rolled 3' }).getAttribute('aria-pressed')) === 'false', 'chicago race: only one player scores');
+await page.getByRole('button', { name: /Next round/ }).click();
+await page.waitForSelector('text=Round 2 of 16');
+await tap(page.getByRole('radio', { name: 'On-screen dice' }));
+await page.locator('.who-rolls').waitFor();
+const raceWho = await page.locator('.who-rolls').innerText();
+await expect(raceWho.startsWith("Theo's roll") && raceWho.endsWith('roll 1'), `chicago race: Theo starts round 2 (${raceWho})`);
+await expect((await page.locator('.dice .die').count()) === 3, 'chicago: three dice, and the first roller moves round');
 
 // ---------- arrange games ----------
 await page.goto(base + '#/');

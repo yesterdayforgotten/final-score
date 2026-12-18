@@ -2,7 +2,7 @@ import type { GameDefinition } from '../types';
 import Art from './Art.svelte';
 import Options from './Options.svelte';
 import RoundEntry from './RoundEntry.svelte';
-import { defaultOptions, emptyEntry, emptyRound, ROUNDS, score, targetOf, type ChicagoEntry, type ChicagoOptions } from './rules';
+import { defaultOptions, diceOf, emptyEntry, emptyRound, isRace, roundsOf, score, targetOf, type ChicagoEntry, type ChicagoOptions } from './rules';
 
 export const chicago: GameDefinition<ChicagoOptions, ChicagoEntry> = {
   id: 'chicago',
@@ -13,13 +13,13 @@ export const chicago: GameDefinition<ChicagoOptions, ChicagoEntry> = {
   defaultOptions,
   emptyEntry,
   firstData: emptyRound,
-  score: (e, index) => score(e, index),
+  score: (e, index, o) => score(e, index, o),
   roundComplete: (round) => round.data?.done === true,
-  isOver: (_game, completed) => completed >= ROUNDS,
-  roundLabel: (index) => `Round ${index + 1} of ${ROUNDS} · roll ${targetOf(index)}`,
-  optionsTag: () => '2 to 12',
-  cellDetail: (e) => (e.roll ? `rolled ${e.roll[0] + e.roll[1]}` : e.hit ? 'hit' : ''),
-  progress: { kind: 'rounds', maxRounds: () => ROUNDS },
+  isOver: (game, completed) => completed >= roundsOf(game.options),
+  roundLabel: (index, o) => `Round ${index + 1} of ${roundsOf(o)} · roll ${targetOf(index, o)}`,
+  optionsTag: (o) => `${diceOf(o)} to ${diceOf(o) * 6}${isRace(o) ? ' · race' : ''}`,
+  cellDetail: (e) => (e.roll ? `rolled ${e.roll.reduce((a, f) => a + f, 0)}` : e.hit ? 'hit' : ''),
+  progress: { kind: 'rounds', maxRounds: roundsOf },
   RoundEntry,
   Options,
   Art,

@@ -5,13 +5,13 @@
   import Icon from '../../components/Icon.svelte';
   import { haptics } from '../../lib/haptics';
   import type { RoundEntryProps } from '../types';
-  import { rollerSeat, ROUNDS, targetOf, waysTo, type ChicagoEntry, type ChicagoOptions } from './rules';
+  import { diceOf, isRace, outcomes, raceSeat, rollerSeat, roundsOf, targetOf, waysTo, type ChicagoEntry, type ChicagoOptions, type ChicagoRound } from './rules';
 
-  let { round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<ChicagoOptions, ChicagoEntry> = $props();
+  let { game, round = $bindable(), players, before, editing, onchange, onnext }: RoundEntryProps<ChicagoOptions, ChicagoEntry> = $props();
 
   const MODE_KEY = 'fs.chicago.dice';
   let mode = $state<'dice' | 'keypad'>(readMode());
-  let faces = $state<number[]>([3, 4]);
+  let faces = $state<number[]>([3, 4, 5]);
 
   function readMode(): 'dice' | 'keypad' {
     try {
@@ -30,40 +30,65 @@
     }
   }
 
-  const t = $derived(targetOf(round.index));
-  const ways = $derived(waysTo(t));
+  const dice = $derived(diceOf(game.options));
+  const race = $derived(isRace(game.options));
+  const rounds = $derived(roundsOf(game.options));
+  const t = $derived(targetOf(round.index, game.options));
+  const ways = $derived(waysTo(t, dice));
+  const pct = $derived((ways / outcomes(dice)) * 100);
   const entries = $derived(players.map((p) => round.entries[p.id]));
   const hits = $derived(entries.filter((e) => e.hit).length);
-  const seat = $derived(rollerSeat(entries));
+  const data = $derived((round.data ?? {}) as ChicagoRound & { history?: { seat: number; faces: number[] }[] });
+  const history = $derived(data.history ?? []);
+  // Race: round the table from this round's first roller until someone hits. Otherwise everyone once, in seat order.
+  const seat = $derived(race ? (hits ? -1 : raceSeat(round.index, history.length, players.length)) : rollerSeat(entries));
   const roller = $derived(mode === 'dice' && seat >= 0 ? players[seat] : null);
-  const last = $derived(round.index + 1 >= ROUNDS);
+  const last = $derived(round.index + 1 >= rounds);
 
   let flash = $state<FlashMsg | null>(null);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
   function toggle(pid: string) {
     const e = round.entries[pid];
-    e.hit = !e.hit;
+    const on = !e.hit;
+    // In a race only one player scores.
+    if (race && on) for (const p of players) round.entries[p.id].hit = false;
+    e.hit = on;
     haptics.tap();
     onchange();
   }
 
-  function rolled(a: number, b: number) {
+  function rolled(...f: number[]) {
     if (!roller) return;
     // Recording the roll moves `roller` on to the next player.
     const name = roller.name;
+    const s = seat;
     const e = round.entries[roller.id];
-    e.roll = [a, b];
-    e.hit = a + b === t;
+    const sum = f.reduce((a, x) => a + x, 0);
+    e.roll = f;
+    e.hit = sum === t;
+    if (race) round.data = { ...data, history: [...history, { seat: s, faces: f }], rolls: history.length + 1 };
     if (e.hit) haptics.bonus();
     else haptics.land();
-    flash = { id: (flash?.id ?? 0) + 1, big: String(a + b), sub: e.hit ? `${name} scores ${t}!` : `${name} misses`, tone: e.hit ? 'good' : 'add' };
+    flash = { id: (flash?.id ?? 0) + 1, big: String(sum), sub: e.hit ? `${name} scores ${t}!` : `${name} misses`, tone: e.hit ? 'good' : 'add' };
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (flash = null), 1100);
     onchange();
   }
 
   function undoRoll() {
+    if (race) {
+      const h = history.at(-1);
+      if (!h) return;
+      const rest = history.slice(0, -1);
+      const e = round.entries[players[h.seat].id];
+      e.hit = false;
+      e.roll = rest.findLast((x) => x.seat === h.seat)?.faces ?? null;
+      round.data = { ...data, history: rest, rolls: rest.length };
+      haptics.tap();
+      onchange();
+      return;
+    }
     // Rolls go in seat order, so the most recent is the last seat that has one.
     const all = players.map((p) => round.entries[p.id]);
     const s = all.findLastIndex((e) => e.roll !== null);
@@ -85,12 +110,15 @@
 </script>
 
 <div class="card lift tgt">
-  <small>Round {round.index + 1} of {ROUNDS}</small>
+  <small>Round {round.index + 1} of {rounds}{race ? ' · first to roll it' : ''}</small>
   <b>Roll <span class="num">{t}</span></b>
-  <span class="odds">{ways} {ways === 1 ? 'way' : 'ways'} in 36 · {Math.round((ways / 36) * 100)}% a roll</span>
+  <span class="odds">{ways} {ways === 1 ? 'way' : 'ways'} in {outcomes(dice)} · {pct < 1 ? pct.toFixed(1) : Math.round(pct)}% a roll</span>
 </div>
 
-<div class="sec"><span>Who rolled {t}?</span><span class:ok={hits > 0}>{hits} {hits === 1 ? 'hit' : 'hits'} · blank = miss</span></div>
+<div class="sec">
+  {#if race}<span>Who rolled {t} first?</span><span class:ok={hits > 0}>{hits ? 'Got it' : history.length ? `${history.length} ${history.length === 1 ? 'roll' : 'rolls'} so far` : 'Only they score'}</span>
+  {:else}<span>Who rolled {t}?</span><span class:ok={hits > 0}>{hits} {hits === 1 ? 'hit' : 'hits'} · blank = miss</span>{/if}
+</div>
 
 <div class="card plist">
   {#each players as p (p.id)}
@@ -100,7 +128,7 @@
         <Avatar player={p} size={32} />
         <div class="who">
           <span class="nm"><span class="t">{p.name}</span>{#if roller?.id === p.id}<span class="upnext">Rolling</span>{/if}</span>
-          <span class="sub num">{(before[p.id] ?? 0) + (e.hit ? t : 0)} total{#if e.roll}{' · '}rolled {e.roll[0] + e.roll[1]}{/if}</span>
+          <span class="sub num">{(before[p.id] ?? 0) + (e.hit ? t : 0)} total{#if e.roll}{' · '}rolled {e.roll.reduce((a, f) => a + f, 0)}{/if}</span>
         </div>
         <button class="hitb" class:on={e.hit} aria-pressed={e.hit} aria-label="{p.name} rolled {t}" onclick={() => toggle(p.id)}>
           {#if e.hit}<Icon name="check" size={16} stroke={3} />+{t}{:else}Hit{/if}
@@ -121,12 +149,12 @@
       <button role="radio" aria-checked={mode === 'keypad'} class:on={mode === 'keypad'} onclick={() => setMode('keypad')}>My dice</button>
     </div>
     {#if mode === 'dice'}
-      <button class="undo" disabled={!entries.some((e) => e.roll)} onclick={undoRoll}><Icon name="repeat" size={15} stroke={2.4} />Undo</button>
+      <button class="undo" disabled={race ? !history.length : !entries.some((e) => e.roll)} onclick={undoRoll}><Icon name="repeat" size={15} stroke={2.4} />Undo</button>
     {/if}
   </div>
   {#if roller}
-    <p class="who-rolls"><b>{roller.name}'s roll</b> · tap the dice</p>
-    <Dice bind:faces onroll={(a, b) => rolled(a, b)} />
+    <p class="who-rolls"><b>{roller.name}'s roll</b>{race ? ` · roll ${history.length + 1}` : ' · tap the dice'}</p>
+    <Dice bind:faces count={dice} onroll={rolled} />
   {:else}
     <button class="cta next" onclick={finish}>
       {#if editing}Done{:else if last}Finish game{:else}Next round<Icon name="next" size={18} stroke={2.4} />{/if}

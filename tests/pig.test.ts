@@ -61,7 +61,7 @@ describe('chicago', () => {
   });
 
   it('knows the odds', () => {
-    expect([2, 7, 12].map(waysTo)).toEqual([1, 6, 1]);
+    expect([2, 7, 12].map((n) => waysTo(n))).toEqual([1, 6, 1]);
   });
 
   it('on-screen rolls go in seat order every round', () => {
@@ -69,5 +69,28 @@ describe('chicago', () => {
     expect(rollerSeat([e(false), e(false), e(false)])).toBe(0);
     expect(rollerSeat([e(true), e(false), e(false)])).toBe(1);
     expect(rollerSeat([e(true), e(true), e(true)])).toBe(-1);
+  });
+});
+
+import { diceOf, raceSeat, roundsOf } from '../src/games/chicago/rules';
+
+describe('chicago variants', () => {
+  it('three dice: 16 rounds from 3 to 18', () => {
+    const o = { dice: 3 as const };
+    expect(roundsOf(o)).toBe(16);
+    expect([targetOf(0, o), targetOf(15, o)]).toEqual([3, 18]);
+    expect([3, 10, 18].map((n) => waysTo(n, 3))).toEqual([1, 27, 1]);
+    expect(chicagoScore({ hit: true, roll: null }, 15, o)).toBe(18);
+  });
+
+  it('old games without options play two dice', () => {
+    expect(diceOf({})).toBe(2);
+    expect(roundsOf({})).toBe(11);
+  });
+
+  it('race: the first roller moves a seat each round, then round the table', () => {
+    expect(raceSeat(0, 0, 3)).toBe(0);
+    expect(raceSeat(1, 0, 3)).toBe(1);
+    expect(raceSeat(1, 4, 3)).toBe(2);
   });
 });
